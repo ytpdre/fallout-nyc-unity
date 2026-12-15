@@ -1,0 +1,102 @@
+name: Build Unity Android APK
+
+# 方案：本仓库只放代码；大资产放在本仓库的 assets-v1 Release（3 个分卷）。
+# 构建时 runner 从 GitHub Release 下载分卷（内部网络，快）、合并解压到 Assets，
+# 再用 GameCI 构建 Android APK，最后把 APK 上传到触发本次构建的 tag 对应的 Release。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ASSET_TAG: assets-v1
+
+jobs:
+  build-android:
+    name: Build Android APK (Unity 6000.5.0f1)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout (code only, no LFS)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          swap-storage: true
+
+      - name: Download asset parts from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/asset-parts
+          gh release download "$ASSET_TAG" --repo "${{ github.repository }}" \
+            --pattern 'fallout-nyc-full.tar.gz.part*' --dir /tmp/asset-parts --clobber
+          ls -lh /tmp/asset-parts
+          test -f /tmp/asset-parts/fallout-nyc-full.tar.gz.part00 || { echo "asset parts missing"; exit 1; }
+
+      - name: Merge parts and extract assets into Assets/
+        run: |
+          set -euo pipefail
+          cat /tmp/asset-parts/fallout-nyc-full.tar.gz.part* > /tmp/full.tar.gz
+          gzip -t /tmp/full.tar.gz
+          # 归档里是 bundle/Assets/... ；仅覆盖 Assets 目录
+          tar -xzf /tmp/full.tar.gz -C /tmp --strip-components=1 bundle/Assets
+          echo "== texture_0.png size =="
+          stat -c%s Assets/FalloutPort/Source/texture_0.png
+          if [ "$(stat -c%s Assets/FalloutPort/Source/texture_0.png)" -lt 1000 ]; then
+            echo "assets not extracted correctly"; exit 1
+          fi
+          rm -f /tmp/full.tar.gz
+          rm -rf /tmp/asset-parts
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      - name: Build Android APK with GameCI
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          BUILD_OUTPUT: build/Android/FalloutNYC.apk
+        with:
+          unityVersion: 6000.5.0f1
+          targetPlatform: Android
+          buildMethod: CIBuild.BuildAndroid
+          buildsPath: build
+
+      - name: Locate APK
+        run: |
+          set -euo pipefail
+          APK=$(find build -name '*.apk' -type f | head -1)
+          echo "APK: $APK ($(stat -c%s "$APK") bytes)"
+          cp "$APK" FalloutNYC.apk
+          sha256sum FalloutNYC.apk | tee FalloutNYC.apk.sha256
+
+      - name: Upload APK to this tag's Release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          files: |
+            FalloutNYC.apk
+            FalloutNYC.apk.sha256
+          fail_on_unmatched_files: true
+          generate_release_notes: true

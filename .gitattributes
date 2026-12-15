@@ -1,0 +1,7 @@
+* text=auto
+*.cs text eol=lf
+*.shader text eol=lf
+*.meta text eol=lf
+*.unity text eol=lf
+*.prefab text eol=lf
+# 大资产不通过 git 管理，改由 CI 从 Releases 下载（见 BUILD-CI.md）
