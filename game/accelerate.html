@@ -87,48 +87,67 @@
     setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
   }
 
-  function loadVia(kind){
-    ERR.style.display='none';
-    BAR.style.display='block';
-    BARIN.style.width='8%';
-    OVERLAY.querySelector('.card').style.display='none';
-    BAR.style.display='none';
-
-    if(kind==='direct'){
-      // 直连：用相对路径 iframe，无 CORS / blob 开销，最快
-      STATUS.textContent='正在从项目站加载…';
-      var f=document.createElement('iframe');
-      f.setAttribute('allow','fullscreen; autoplay; pointer-lock');
-      f.src=DIRECT;
-      f.onload=function(){ OVERLAY.classList.add('hidden'); };
-      f.onerror=function(){ fail('直连失败'); };
-      STAGE.appendChild(f);
-      return;
-    }
-
-    var url=ROUTES[kind];
-    STATUS.textContent='正在通过镜像拉取游戏（约 23MB）…';
+  var LINE_NAME={direct:'项目站直连',m1:'镜像 jsdelivr.fyi',m2:'镜像 fxxk.dedyn.io'};
+  var started=false;
+  function loadDirect(){
+    // 直连：用相对路径 iframe，无 CORS / blob 开销，最快
+    STATUS.textContent='正在从项目站加载…';
+    var f=document.createElement('iframe');
+    f.setAttribute('allow','fullscreen; autoplay; pointer-lock');
+    f.src=DIRECT;
+    f.onload=function(){ OVERLAY.classList.add('hidden'); };
+    f.onerror=function(){ OVERLAY.classList.remove('hidden'); fail('直连失败'); };
+    STAGE.appendChild(f);
+  }
+  // 单条镜像线路：成功回调 ok(html)，失败/超时回调 next()
+  function tryMirror(kind, ok, next, timeoutMs){
+    var url=ROUTES[kind], done=false;
+    STATUS.textContent='正在通过 '+LINE_NAME[kind]+' 拉取（约 23MB）…';
+    var timer=setTimeout(function(){ if(!done){ done=true; try{x.abort();}catch(e){} next('超时'); } }, timeoutMs||22000);
     var x=new XMLHttpRequest();
     x.open('GET',url,true);
     x.responseType='text';
     x.onprogress=function(e){
+      if(done) return;
       if(e.lengthComputable){
         var p=Math.round(e.loaded/e.total*100);
         BARIN.style.width=p+'%';
-        STATUS.textContent='下载中 '+p+'%（'+(e.loaded/1048576).toFixed(1)+' MB）';
+        STATUS.textContent=LINE_NAME[kind]+' 下载中 '+p+'%（'+(e.loaded/1048576).toFixed(1)+' MB）';
+      }else{
+        STATUS.textContent=LINE_NAME[kind]+' 下载中 '+(e.loaded/1048576).toFixed(1)+' MB…';
       }
     };
     x.onload=function(){
-      if(x.status>=200 && x.status<300){
-        STATUS.textContent='正在启动游戏…';
-        try{ runStandalone(x.responseText); }
-        catch(ex){ fail(ex.message||String(ex)); }
-      }else{ fail('HTTP '+x.status); }
+      if(done) return; done=true; clearTimeout(timer);
+      if(x.status>=200 && x.status<300 && x.responseText && x.responseText.length>1000000) ok(x.responseText);
+      else next('HTTP '+x.status+' / 内容过短');
     };
-    x.onerror=function(){ fail('网络错误'); };
-    x.ontimeout=function(){ fail('超时'); };
-    x.timeout=180000;
+    x.onerror=function(){ if(done) return; done=true; clearTimeout(timer); next('网络错误'); };
     x.send();
+  }
+  // 按 chain 顺序尝试，任一条成功即启动；全失败才报错
+  function runChain(chain, i){
+    if(i>=chain.length){ fail('所有线路均无法加载'); return; }
+    var k=chain[i];
+    if(k==='direct'){ loadDirect(); return; }
+    tryMirror(k,
+      function(html){ STATUS.textContent='正在启动游戏…';
+        try{ runStandalone(html); }catch(ex){ fail(ex.message||String(ex)); } },
+      function(why){ console.warn('线路失败',k,why); runChain(chain,i+1); }
+    );
+  }
+  function loadVia(kind){
+    if(started){ STAGE.innerHTML=''; } started=true;
+    ERR.style.display='none';
+    BAR.style.display='block';
+    BARIN.style.width='5%';
+    OVERLAY.classList.remove('hidden');
+    OVERLAY.querySelector('.card').style.display='';
+    // 以所选线路为首选，其余为后备（直连兜底）
+    var order=[kind];
+    ['m1','m2'].forEach(function(x){ if(order.indexOf(x)<0) order.push(x); });
+    order.push('direct');
+    runChain(order,0);
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.btn'),function(b){
