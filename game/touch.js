@@ -48,6 +48,7 @@
       <div id="tc-look"></div>
       <div id="tc-bar">
         <div class="tc-chip" id="tc-state">触控已启用</div>
+        <div class="tc-chip" id="tc-gfx">画质: 低</div>
         <div class="tc-chip" id="tc-devbtn">⚙ 开发者</div>
       </div>
       <div id="tc-stick"><div class="base"></div><div class="knob"></div></div>
@@ -165,6 +166,32 @@
     tapBtn('#tc-jump', 'Space');     // 跳
     tapBtn('#tc-use', 'KeyE');       // 交互
     tapBtn('#tc-reload', 'KeyR');    // 装弹
+
+    // ---- 画质切换（低→中→高，默认低）----
+    const gfxBtn = layer.querySelector('#tc-gfx');
+    const qOrder = ['low', 'medium', 'high'];
+    const qLabel = { low: '低', medium: '中', high: '高' };
+    let qIdx = 0;
+    function applyQuality(q, remember) {
+      try {
+        if (G.renderPerf && G.renderPerf.setQuality) G.renderPerf.setQuality(q, { instant: true });
+      } catch (e) {}
+      try { localStorage.setItem('nrc_gfx_quality', q); } catch (e) {}
+      if (remember) { try { localStorage.setItem('nrc_gfx_quality_userset', '1'); } catch (e) {} }
+      qIdx = qOrder.indexOf(q); if (qIdx < 0) qIdx = 0;
+      gfxBtn.textContent = '画质: ' + qLabel[q];
+    }
+    // 启动时按实际存档画质显示
+    try {
+      const cur = localStorage.getItem('nrc_gfx_quality');
+      if (cur && qOrder.indexOf(cur) >= 0) qIdx = qOrder.indexOf(cur);
+    } catch (e) {}
+    gfxBtn.textContent = '画质: ' + qLabel[qOrder[qIdx]];
+    gfxBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      qIdx = (qIdx + 1) % qOrder.length;
+      applyQuality(qOrder[qIdx], true);
+    });
 
     // ---- 开发者菜单（P 键）----
     layer.querySelector('#tc-devbtn').addEventListener('pointerdown', e => {
