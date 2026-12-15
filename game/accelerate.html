@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>New Rad City · 加速启动</title>
+<style>
+  :root{--pip:#8fe8bd;--bg:#0b0f0d;--panel:#141b17;--line:#2a3a31}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:#e6edf3;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  #stage{position:fixed;inset:0}
+  #stage iframe{width:100%;height:100%;border:0;display:block}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,#16211a,#0b0f0d 70%);z-index:10}
+  .overlay.hidden{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:28px 22px;max-width:520px;width:calc(100% - 40px);text-align:center}
+  h1{font-size:22px;color:var(--pip);letter-spacing:2px;margin:0 0 4px}
+  .sub{color:#8fa39a;font-size:12px;margin-bottom:20px}
+  .btn{display:block;width:100%;padding:13px 16px;border-radius:9px;margin:9px 0;
+    font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);
+    background:#0e1511;color:#d6e8dc;text-align:left;line-height:1.4}
+  .btn small{display:block;font-weight:400;color:#7f9488;font-size:11px;margin-top:3px}
+  .btn.rec{border-color:var(--pip);color:var(--pip)}
+  .btn:active{transform:scale(.99)}
+  .status{margin-top:16px;font-size:12px;color:#8fa39a;min-height:18px}
+  .bar{height:4px;background:#0a0e0c;border-radius:3px;margin-top:10px;overflow:hidden;display:none}
+  .bar>i{display:block;height:100%;width:0;background:var(--pip);transition:width .2s}
+  .note{font-size:11px;color:#6f8279;margin-top:16px;line-height:1.6}
+  #err{color:#ff9a8a;font-size:12px;margin-top:12px;display:none;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h1>NEW RAD CITY</h1>
+    <div class="sub">浏览器 / 手机触控版 · 选择加载线路</div>
+    <button class="btn rec" data-kind="direct">① 直连（项目站）
+      <small>最快，推荐 · ytpdre.github.io</small></button>
+    <button class="btn" data-kind="m1">② 镜像 jsdelivr.fyi
+      <small>gh.jsdelivr.fyi 加速线路</small></button>
+    <button class="btn" data-kind="m2">③ 镜像 fxxk.dedyn.io
+      <small>github.fxxk.dedyn.io 加速线路</small></button>
+    <div class="status" id="status">请选择线路开始加载</div>
+    <div class="bar" id="bar"><i id="barin"></i></div>
+    <div id="err"></div>
+    <div class="note">镜像线路通过代理读取 GitHub 仓库源码再在本地以 HTML 执行（镜像站直接打开只显示源码，此页已自动处理）。游戏约 23MB，首次加载稍慢。</div>
+  </div>
+</div>
+<div id="stage"></div>
+
+<script>
+(function(){
+  var STATUS=document.getElementById('status'),
+      OVERLAY=document.getElementById('overlay'),
+      BAR=document.getElementById('bar'),
+      BARIN=document.getElementById('barin'),
+      ERR=document.getElementById('err'),
+      STAGE=document.getElementById('stage');
+
+  var RAW='https://raw.githubusercontent.com/ytpdre/fallout-nyc-unity/gh-pages/game/index-standalone.html';
+  var ROUTES={
+    direct: null,
+    m1: 'https://gh.jsdelivr.fyi/'+RAW,
+    m2: 'https://github.fxxk.dedyn.io/'+RAW
+  };
+  var DIRECT='./index-standalone.html';
+
+  function fail(msg){
+    ERR.style.display='block';
+    ERR.textContent='加载失败：'+msg+'。请尝试切换其它线路。';
+    STATUS.textContent='加载失败';
+  }
+
+  function runStandalone(html){
+    // 用 Blob 构造 text/html 文档并用 iframe 执行，绕过镜像站的 text/plain
+    var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    var url=URL.createObjectURL(blob);
+    var f=document.createElement('iframe');
+    f.setAttribute('allow','fullscreen; autoplay; pointer-lock');
+    f.src=url;
+    f.onload=function(){ OVERLAY.classList.add('hidden'); };
+    STAGE.appendChild(f);
+    // 清理 blob（iframe 已持有引用）
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }
+
+  function loadVia(kind){
+    ERR.style.display='none';
+    BAR.style.display='block';
+    BARIN.style.width='8%';
+    OVERLAY.querySelector('.card').style.display='none';
+    BAR.style.display='none';
+
+    if(kind==='direct'){
+      // 直连：用相对路径 iframe，无 CORS / blob 开销，最快
+      STATUS.textContent='正在从项目站加载…';
+      var f=document.createElement('iframe');
+      f.setAttribute('allow','fullscreen; autoplay; pointer-lock');
+      f.src=DIRECT;
+      f.onload=function(){ OVERLAY.classList.add('hidden'); };
+      f.onerror=function(){ fail('直连失败'); };
+      STAGE.appendChild(f);
+      return;
+    }
+
+    var url=ROUTES[kind];
+    STATUS.textContent='正在通过镜像拉取游戏（约 23MB）…';
+    var x=new XMLHttpRequest();
+    x.open('GET',url,true);
+    x.responseType='text';
+    x.onprogress=function(e){
+      if(e.lengthComputable){
+        var p=Math.round(e.loaded/e.total*100);
+        BARIN.style.width=p+'%';
+        STATUS.textContent='下载中 '+p+'%（'+(e.loaded/1048576).toFixed(1)+' MB）';
+      }
+    };
+    x.onload=function(){
+      if(x.status>=200 && x.status<300){
+        STATUS.textContent='正在启动游戏…';
+        try{ runStandalone(x.responseText); }
+        catch(ex){ fail(ex.message||String(ex)); }
+      }else{ fail('HTTP '+x.status); }
+    };
+    x.onerror=function(){ fail('网络错误'); };
+    x.ontimeout=function(){ fail('超时'); };
+    x.timeout=180000;
+    x.send();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.btn'),function(b){
+    b.addEventListener('click',function(){ loadVia(b.getAttribute('data-kind')); });
+  });
+
+  // 支持 ?auto=m1|m2|direct 进入即自动加载
+  var auto=new URLSearchParams(location.search).get('auto');
+  if(auto && ROUTES[auto]!==undefined || auto==='direct'){ loadVia(auto); }
+})();
+</script>
+</body>
+</html>
