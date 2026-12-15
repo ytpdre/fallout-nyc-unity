@@ -1,0 +1,39 @@
+/* 移动端触控层 —— 外挂式，不修改游戏本体 */
+#tc-layer{position:fixed;inset:0;z-index:60;pointer-events:none;display:none;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#tc-layer.on{display:block}
+#tc-layer *{touch-action:none;-webkit-tap-highlight-color:transparent}
+/* 左摇杆 */
+#tc-stick{position:absolute;left:18px;bottom:22px;width:132px;height:132px;pointer-events:auto}
+#tc-stick .base{position:absolute;inset:0;border-radius:50%;
+  background:rgba(120,160,140,.12);border:2px solid rgba(140,220,170,.35)}
+#tc-stick .knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;
+  border-radius:50%;background:rgba(140,255,170,.28);border:2px solid rgba(160,255,190,.6);
+  box-shadow:0 0 16px rgba(120,255,160,.25)}
+/* 右侧动作按钮 */
+#tc-actions{position:absolute;right:16px;bottom:20px;width:190px;height:220px;pointer-events:none}
+.tc-btn{position:absolute;pointer-events:auto;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;color:#dfffee;font-size:12px;font-weight:700;letter-spacing:.5px;
+  background:rgba(40,70,55,.5);border:2px solid rgba(150,230,180,.5);
+  box-shadow:0 2px 10px rgba(0,0,0,.35);backdrop-filter:blur(3px)}
+.tc-btn:active,.tc-btn.press{background:rgba(120,255,170,.5);transform:scale(.94)}
+.tc-btn.sm{width:54px;height:54px}
+.tc-btn.lg{width:72px;height:72px;font-size:13px}
+#tc-fire{right:8px;bottom:52px}
+#tc-aim{right:88px;bottom:8px}
+#tc-jump{right:8px;bottom:140px}
+#tc-use{right:96px;bottom:96px}
+#tc-reload{right:120px;bottom:168px}
+#tc-sprint{right:52px;bottom:196px}
+#tc-menu{right:118px;bottom:56px;width:44px;height:44px;font-size:10px}
+/* 视角提示区 */
+#tc-look{position:absolute;right:0;top:0;width:48%;height:70%;pointer-events:auto}
+/* 顶部条 */
+#tc-bar{position:absolute;left:50%;top:8px;transform:translateX(-50%);pointer-events:auto;
+  display:flex;gap:8px}
+#tc-bar .tc-chip{pointer-events:auto;padding:6px 10px;border-radius:8px;font-size:11px;color:#cfe;
+  background:rgba(20,35,28,.6);border:1px solid rgba(150,230,180,.4)}
+#tc-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.6);color:#cfe8d6;
+  font-size:13px;display:none;pointer-events:none}

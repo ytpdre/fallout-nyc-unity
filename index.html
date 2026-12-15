@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>New Rad City · 浏览器 / 手机版</title>
+<style>
+  :root{--pip:#8fe8bd;--bg:#0b0f0d;--panel:#141b17;--line:#2a3a31}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:#e6edf3;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;line-height:1.6}
+  .wrap{max-width:720px;margin:0 auto;padding:40px 20px 60px}
+  h1{font-size:30px;margin:0 0 6px;letter-spacing:2px}
+  h1 span{display:block;font-size:14px;letter-spacing:8px;color:var(--pip);font-weight:400;margin-top:4px}
+  .sub{color:#8fa39a;font-size:13px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:20px 0}
+  .btn{display:inline-block;padding:12px 24px;border-radius:8px;text-decoration:none;
+    font-weight:700;font-size:15px;margin:8px 8px 8px 0;
+    background:var(--pip);color:#08120c;border:1px solid var(--pip)}
+  .btn.ghost{background:transparent;color:var(--pip)}
+  .btn:active{transform:scale(.97)}
+  .routes{margin-top:10px}
+  .route{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin:8px 0;font-size:13px}
+  .route a{color:#bfe8d2;text-decoration:none;word-break:break-all}
+  .tag{font-size:11px;padding:2px 8px;border-radius:5px;border:1px solid var(--line);color:#9aa7b4;white-space:nowrap}
+  .tag.rec{color:var(--pip);border-color:var(--pip)}
+  ul{margin:8px 0;padding-left:20px;font-size:13px;color:#c9d6cf}
+  .note{font-size:12px;color:#8fa39a;border-left:3px solid var(--line);padding-left:12px;margin-top:16px}
+  code{background:#0a0e0c;padding:1px 6px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NEW RAD CITY<span>浏览器 / 手机触控版</span></h1>
+  <p class="sub">一款程序化生成的后启示录纽约开放世界 RPG —— 纯浏览器运行，手机可玩。</p>
+
+  <div class="card">
+    <h3 style="margin-top:0;color:var(--pip)">开始游戏</h3>
+    <a class="btn" href="./game/index.html">▶ 直接进入游戏（本地资源）</a>
+    <p class="sub">含手机触控：左摇杆移动、右半屏滑动视角、动作按钮；按 ⚙ 开发者 打开作弊菜单。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;color:var(--pip)">加速线路（可选）</h3>
+    <p class="sub">若直连慢，可走 GitHub 文件镜像加载游戏资源。以下为同一仓库文件的不同入口：</p>
+    <div class="routes">
+      <div class="route"><span>官方 Pages（推荐）</span>
+        <span><span class="tag rec">直连</span> <a href="./game/index.html">打开</a></span></div>
+      <div class="route"><span>镜像 · jsdelivr.fyi</span>
+        <span><span class="tag">镜像</span> <a href="https://gh.jsdelivr.fyi/https://raw.githubusercontent.com/ytpdre/fallout-nyc-unity/gh-pages/game/index.html">打开</a></span></div>
+      <div class="route"><span>镜像 · fxxk.dedyn.io</span>
+        <span><span class="tag">镜像</span> <a href="https://github.fxxk.dedyn.io/https://raw.githubusercontent.com/ytpdre/fallout-nyc-unity/gh-pages/game/index.html">打开</a></span></div>
+    </div>
+    <p class="note">注：镜像站代理的是 GitHub 仓库文件（<code>raw.githubusercontent.com</code>），会从仓库读取最新版本；游戏本体是单 HTML，three.js 已本地化，离线也能跑。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;color:var(--pip)">操作说明</h3>
+    <ul>
+      <li><b>手机</b>：左半屏虚拟摇杆移动；右半屏拖动转视角；右下按钮 开火 / 瞄准 / 跳 / 交互 / 装弹 / 疾跑。</li>
+      <li><b>开发者模式</b>：点右上角 ⚙（等同 P 键）——穿墙、无敌、跳关、天气等。</li>
+      <li><b>键盘</b>：WASD 移动、鼠标看、E 交互、Space 跳、Shift 跑、R 装弹、Tab  Pip-Boy、P 作弊菜单、F5/F9 存读档。</li>
+    </ul>
+  </div>
+
+  <p class="note">本项目为非商业粉丝作品，采用程序化生成的美术与音效（零外部资产文件）。商标与版权归各自所有者所有。</p>
+</div>
+</body>
+</html>
