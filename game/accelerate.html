@@ -16,20 +16,26 @@
     background:radial-gradient(circle at 50% 40%,#16211a,#0b0f0d 70%);z-index:10}
   .overlay.hidden{display:none}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
-    padding:28px 22px;max-width:520px;width:calc(100% - 40px);text-align:center}
+    padding:26px 20px;max-width:520px;width:calc(100% - 40px);text-align:center}
   h1{font-size:22px;color:var(--pip);letter-spacing:2px;margin:0 0 4px}
-  .sub{color:#8fa39a;font-size:12px;margin-bottom:20px}
-  .btn{display:block;width:100%;padding:13px 16px;border-radius:9px;margin:9px 0;
+  .sub{color:#8fa39a;font-size:12px;margin-bottom:18px}
+  .btn{display:block;width:100%;padding:12px 15px;border-radius:9px;margin:8px 0;
     font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);
     background:#0e1511;color:#d6e8dc;text-align:left;line-height:1.4}
   .btn small{display:block;font-weight:400;color:#7f9488;font-size:11px;margin-top:3px}
   .btn.rec{border-color:var(--pip);color:var(--pip)}
   .btn:active{transform:scale(.99)}
-  .status{margin-top:16px;font-size:12px;color:#8fa39a;min-height:18px}
-  .bar{height:4px;background:#0a0e0c;border-radius:3px;margin-top:10px;overflow:hidden;display:none}
+  .status{margin-top:14px;font-size:12px;color:#bfe8d2;min-height:18px}
+  .bar{height:5px;background:#0a0e0c;border-radius:3px;margin-top:10px;overflow:hidden;display:none}
   .bar>i{display:block;height:100%;width:0;background:var(--pip);transition:width .2s}
-  .note{font-size:11px;color:#6f8279;margin-top:16px;line-height:1.6}
+  .spin{display:none;width:26px;height:26px;margin:14px auto 0;border:3px solid #24352b;
+    border-top-color:var(--pip);border-radius:50%;animation:sp .9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .note{font-size:11px;color:#6f8279;margin-top:14px;line-height:1.6}
   #err{color:#ff9a8a;font-size:12px;margin-top:12px;display:none;word-break:break-all}
+  .stuck{display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .stuck a{display:inline-block;margin:4px 5px;padding:8px 12px;border:1px solid var(--line);
+    border-radius:7px;color:#bfe8d2;text-decoration:none;font-size:12px}
 </style>
 </head>
 <body>
@@ -37,16 +43,22 @@
   <div class="card">
     <h1>NEW RAD CITY</h1>
     <div class="sub">浏览器 / 手机触控版 · 选择加载线路</div>
-    <button class="btn rec" data-kind="direct">① 直连（项目站）
-      <small>最快，推荐 · ytpdre.github.io</small></button>
+    <button class="btn rec" data-kind="direct">① 直连（项目站）· 渣机推荐
+      <small>浏览器原生加载，最省内存 · ytpdre.github.io</small></button>
     <button class="btn" data-kind="m1">② 镜像 jsdelivr.fyi
-      <small>gh.jsdelivr.fyi 加速线路</small></button>
+      <small>直连打不开时用 · 稍吃内存</small></button>
     <button class="btn" data-kind="m2">③ 镜像 fxxk.dedyn.io
-      <small>github.fxxk.dedyn.io 加速线路</small></button>
+      <small>直连打不开时用 · 稍吃内存</small></button>
     <div class="status" id="status">请选择线路开始加载</div>
     <div class="bar" id="bar"><i id="barin"></i></div>
+    <div class="spin" id="spin"></div>
     <div id="err"></div>
-    <div class="note">镜像线路通过代理读取 GitHub 仓库源码再在本地以 HTML 执行（镜像站直接打开只显示源码，此页已自动处理）。游戏约 23MB，首次加载稍慢。</div>
+    <div class="stuck" id="stuck">
+      <div style="color:#ffcf8a;font-size:12px;margin-bottom:6px">加载较慢？可尝试：</div>
+      <a href="javascript:;" id="stuck-new">新标签页打开</a>
+      <a href="javascript:;" id="stuck-direct">切换直连线路</a>
+    </div>
+    <div class="note">镜像站只返回纯文本源码，此页会取回并以 HTML 执行。游戏本体约 23MB，<b>首次启动需解析脚本+生成场景，可能要等 10–30 秒</b>，属正常现象。渣机请优先用直连（更省内存）。</div>
   </div>
 </div>
 <div id="stage"></div>
@@ -57,65 +69,86 @@
       OVERLAY=document.getElementById('overlay'),
       BAR=document.getElementById('bar'),
       BARIN=document.getElementById('barin'),
+      SPIN=document.getElementById('spin'),
       ERR=document.getElementById('err'),
+      STUCK=document.getElementById('stuck'),
       STAGE=document.getElementById('stage');
 
   var RAW='https://raw.githubusercontent.com/ytpdre/fallout-nyc-unity/gh-pages/game/index-lite-standalone.html';
-  var ROUTES={
-    direct: null,
-    m1: 'https://gh.jsdelivr.fyi/'+RAW,
-    m2: 'https://github.fxxk.dedyn.io/'+RAW
-  };
+  var ROUTES={ direct:null, m1:'https://gh.jsdelivr.fyi/'+RAW, m2:'https://github.fxxk.dedyn.io/'+RAW };
   var DIRECT='./index-lite-standalone.html';
+  var LINE_NAME={direct:'项目站直连',m1:'镜像 jsdelivr.fyi',m2:'镜像 fxxk.dedyn.io'};
+
+  var curUrl=null, started=false;
 
   function fail(msg){
     ERR.style.display='block';
-    ERR.textContent='加载失败：'+msg+'。请尝试切换其它线路。';
+    ERR.textContent='加载失败：'+msg+'。请切换其它线路。';
     STATUS.textContent='加载失败';
+    SPIN.style.display='none';
+  }
+  function hideOverlay(){ OVERLAY.classList.add('hidden'); STUCK.style.display='none'; }
+
+  // iframe 加载后：轮询游戏真正就绪再隐藏遮罩（blob 同源可访问 contentWindow）
+  function watchIframe(f, label){
+    var tries=0, released=false;
+    function release(){ if(released) return; released=true; hideOverlay(); }
+    var poll=setInterval(function(){
+      tries++;
+      var ready=false;
+      try{
+        var w=f.contentWindow, d=f.contentDocument;
+        if(w && w.G && w.G.state) ready=true;               // 游戏对象已就绪
+        else if(d && d.readyState==='complete' && tries>3) ready=true; // 文档完成兜底
+      }catch(e){}
+      if(ready){ clearInterval(poll); release(); return; }
+      if(tries===20) STATUS.textContent=label+'：仍在生成场景，请稍候（首次较慢）…';
+      if(tries>=90){ clearInterval(poll); // 45s
+        STATUS.textContent='加载时间较长';
+        STUCK.style.display='block';
+        SPIN.style.display='none';
+      }
+    },500);
   }
 
   function runStandalone(html){
-    // 用 Blob 构造 text/html 文档并用 iframe 执行，绕过镜像站的 text/plain
+    STATUS.textContent='正在启动游戏…首次可能需要 10–30 秒';
+    SPIN.style.display='block';
     var blob=new Blob([html],{type:'text/html;charset=utf-8'});
     var url=URL.createObjectURL(blob);
+    curUrl=url;
     var f=document.createElement('iframe');
     f.setAttribute('allow','fullscreen; autoplay; pointer-lock');
     f.src=url;
-    f.onload=function(){ OVERLAY.classList.add('hidden'); };
     STAGE.appendChild(f);
-    // 清理 blob（iframe 已持有引用）
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+    watchIframe(f,'启动游戏');
+    setTimeout(function(){ try{URL.revokeObjectURL(url);}catch(e){} },180000);
   }
 
-  var LINE_NAME={direct:'项目站直连',m1:'镜像 jsdelivr.fyi',m2:'镜像 fxxk.dedyn.io'};
-  var started=false;
   function loadDirect(){
-    // 直连：用相对路径 iframe，无 CORS / blob 开销，最快
-    STATUS.textContent='正在从项目站加载…';
+    STATUS.textContent='正在从项目站加载…首次需 10–30 秒';
+    SPIN.style.display='block';
     var f=document.createElement('iframe');
     f.setAttribute('allow','fullscreen; autoplay; pointer-lock');
     f.src=DIRECT;
-    f.onload=function(){ OVERLAY.classList.add('hidden'); };
     f.onerror=function(){ OVERLAY.classList.remove('hidden'); fail('直连失败'); };
     STAGE.appendChild(f);
+    watchIframe(f,'启动游戏');
   }
-  // 单条镜像线路：成功回调 ok(html)，失败/超时回调 next()
+
   function tryMirror(kind, ok, next, timeoutMs){
     var url=ROUTES[kind], done=false;
     STATUS.textContent='正在通过 '+LINE_NAME[kind]+' 拉取（约 23MB）…';
-    var timer=setTimeout(function(){ if(!done){ done=true; try{x.abort();}catch(e){} next('超时'); } }, timeoutMs||22000);
+    var timer=setTimeout(function(){ if(!done){ done=true; try{x.abort();}catch(e){} next('超时'); } }, timeoutMs||30000);
     var x=new XMLHttpRequest();
     x.open('GET',url,true);
     x.responseType='text';
     x.onprogress=function(e){
       if(done) return;
       if(e.lengthComputable){
-        var p=Math.round(e.loaded/e.total*100);
-        BARIN.style.width=p+'%';
-        STATUS.textContent=LINE_NAME[kind]+' 下载中 '+p+'%（'+(e.loaded/1048576).toFixed(1)+' MB）';
-      }else{
-        STATUS.textContent=LINE_NAME[kind]+' 下载中 '+(e.loaded/1048576).toFixed(1)+' MB…';
-      }
+        BARIN.style.width=Math.round(e.loaded/e.total*100)+'%';
+        STATUS.textContent=LINE_NAME[kind]+' 下载中 '+Math.round(e.loaded/e.total*100)+'%（'+(e.loaded/1048576).toFixed(1)+' MB）';
+      }else STATUS.textContent=LINE_NAME[kind]+' 下载中 '+(e.loaded/1048576).toFixed(1)+' MB…';
     };
     x.onload=function(){
       if(done) return; done=true; clearTimeout(timer);
@@ -125,25 +158,24 @@
     x.onerror=function(){ if(done) return; done=true; clearTimeout(timer); next('网络错误'); };
     x.send();
   }
-  // 按 chain 顺序尝试，任一条成功即启动；全失败才报错
-  function runChain(chain, i){
+
+  function runChain(chain,i){
     if(i>=chain.length){ fail('所有线路均无法加载'); return; }
     var k=chain[i];
     if(k==='direct'){ loadDirect(); return; }
     tryMirror(k,
-      function(html){ STATUS.textContent='正在启动游戏…';
-        try{ runStandalone(html); }catch(ex){ fail(ex.message||String(ex)); } },
+      function(html){ runStandalone(html); },
       function(why){ console.warn('线路失败',k,why); runChain(chain,i+1); }
     );
   }
+
   function loadVia(kind){
-    if(started){ STAGE.innerHTML=''; } started=true;
-    ERR.style.display='none';
-    BAR.style.display='block';
-    BARIN.style.width='5%';
+    if(started){ STAGE.innerHTML=''; }
+    started=true;
+    ERR.style.display='none'; STUCK.style.display='none'; SPIN.style.display='none';
+    BAR.style.display='block'; BARIN.style.width='5%';
     OVERLAY.classList.remove('hidden');
     OVERLAY.querySelector('.card').style.display='';
-    // 以所选线路为首选，其余为后备（直连兜底）
     var order=[kind];
     ['m1','m2'].forEach(function(x){ if(order.indexOf(x)<0) order.push(x); });
     order.push('direct');
@@ -153,10 +185,14 @@
   Array.prototype.forEach.call(document.querySelectorAll('.btn'),function(b){
     b.addEventListener('click',function(){ loadVia(b.getAttribute('data-kind')); });
   });
+  document.getElementById('stuck-new').addEventListener('click',function(){
+    if(curUrl) window.open(curUrl,'_blank');
+    else loadVia('direct');
+  });
+  document.getElementById('stuck-direct').addEventListener('click',function(){ loadVia('direct'); });
 
-  // 支持 ?auto=m1|m2|direct 进入即自动加载
   var auto=new URLSearchParams(location.search).get('auto');
-  if(auto && ROUTES[auto]!==undefined || auto==='direct'){ loadVia(auto); }
+  if((auto && ROUTES[auto]!==undefined) || auto==='direct'){ loadVia(auto); }
 })();
 </script>
 </body>
